@@ -190,7 +190,8 @@ func createDefaultConfig(configPath string) error {
 
 	const header = `# cipr config. Override per-provider data sources here, or pass --source on
 # the command line. For each provider:
-#   <provider>_endpoint   = URL fetched when --source=config (the default)
+#   <provider>_endpoint   = URL fetched when --source=config (the default).
+#                           Empty means cipr's built-in default URL.
 #   <provider>_local_file = if set, read ranges from this path instead of the network
 #   <provider>_cache_ttl  = how long to reuse a cached hosted response. Go duration
 #                           string ("24h", "30m"). "0s" disables caching for this
@@ -211,7 +212,7 @@ debug = false
 	sort.Strings(keys)
 
 	for _, k := range keys {
-		_, err := fmt.Fprintf(file, "%s_endpoint = %q\n%s_local_file = \"\"\n%s_cache_ttl = \"24h\"\n\n", k, utils.DefaultEndpoints[k], k, k)
+		_, err := fmt.Fprintf(file, "%s_endpoint = \"\"\n%s_local_file = \"\"\n%s_cache_ttl = \"24h\"\n\n", k, k, k)
 		if err != nil {
 			return fmt.Errorf("write config file: %w", err)
 		}

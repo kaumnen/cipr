@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kaumnen/cipr/internal/utils"
+	"github.com/pelletier/go-toml/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
@@ -59,8 +61,13 @@ func TestEnsureConfigFileCreatesDefaultsForConfigure(t *testing.T) {
 	text := string(data)
 	assert.Contains(t, text, `proxy = ""`)
 	assert.Contains(t, text, "debug = false")
-	assert.Contains(t, text, "cloudflare_ipv4_endpoint")
-	assert.Contains(t, text, "gcp_endpoint")
+
+	var decoded map[string]any
+	require.NoError(t, toml.Unmarshal(data, &decoded))
+	for key, url := range utils.DefaultEndpoints {
+		assert.Equal(t, "", decoded[key+"_endpoint"], key)
+		assert.NotContains(t, text, url)
+	}
 }
 
 func TestEnsureConfigFileLeavesMissingCustomConfigForNormalCommands(t *testing.T) {

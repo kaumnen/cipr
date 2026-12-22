@@ -65,11 +65,10 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		if endpoint == "" {
-			endpoint = utils.DefaultEndpoints[source]
-		}
-		if err := utils.ValidateHTTPURL(endpoint); err != nil {
-			return err
+		if endpoint != "" {
+			if err := utils.ValidateHTTPURL(endpoint); err != nil {
+				return err
+			}
 		}
 		updates[source+"_endpoint"] = endpoint
 		updates[source+"_local_file"] = ""

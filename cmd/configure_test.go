@@ -1,13 +1,18 @@
 package cmd
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/kaumnen/cipr/internal/utils"
 	"github.com/pelletier/go-toml/v2"
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -62,6 +67,41 @@ func TestUpdateConfigValuesValidationFailureDoesNotChangeFile(t *testing.T) {
 	got, readErr := os.ReadFile(path)
 	require.NoError(t, readErr)
 	assert.Equal(t, original, got)
+}
+
+func TestConfigureEndpoint(t *testing.T) {
+	tests := []struct {
+		name, endpoint, shown string
+	}{
+		{name: "reset", endpoint: "", shown: utils.DefaultEndpoints["aws"]},
+		{name: "custom", endpoint: "https://new.example/ranges", shown: "https://new.example/ranges"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "cipr.toml")
+			require.NoError(t, os.WriteFile(path, []byte("aws_endpoint = \"https://old.example/ranges\"\n"), 0o600))
+			viper.SetConfigFile(path)
+			t.Cleanup(func() {
+				require.NoError(t, viper.ReadConfig(strings.NewReader("")))
+				viper.SetConfigFile("")
+			})
+
+			var out bytes.Buffer
+			cmd := &cobra.Command{}
+			cmd.SetOut(&out)
+			cmd.Flags().String("endpoint", "", "")
+			require.NoError(t, cmd.Flags().Set("endpoint", tt.endpoint))
+			require.NoError(t, runConfigure(cmd, []string{"aws"}))
+
+			data, err := os.ReadFile(path)
+			require.NoError(t, err)
+			var decoded map[string]any
+			require.NoError(t, toml.Unmarshal(data, &decoded))
+			assert.Equal(t, tt.endpoint, decoded["aws_endpoint"])
+			assert.Contains(t, out.String(), fmt.Sprintf("aws_endpoint = %q\n", tt.shown))
+		})
+	}
 }
 
 func TestInlineAssignmentCommentIgnoresHashesInsideStrings(t *testing.T) {
