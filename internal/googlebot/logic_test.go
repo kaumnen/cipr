@@ -122,7 +122,7 @@ func TestPrintIPRanges(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out := captureStdout(t, func() { printIPRanges(tt.ipRanges, tt.verbosity) })
+			out := captureStdout(t, func() { require.NoError(t, printIPRanges(tt.ipRanges, tt.verbosity)) })
 			assert.Equal(t, tt.want, out)
 		})
 	}

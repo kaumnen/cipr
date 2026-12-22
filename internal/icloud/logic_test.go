@@ -98,6 +98,23 @@ func TestGetIPRanges_SourceError(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestGetIPRanges_OutputError(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "icloud.csv")
+	require.NoError(t, os.WriteFile(source, []byte("172.224.224.0/27,GB,GB-EN,London\n"), 0o600))
+	readOnly, err := os.Open(source)
+	require.NoError(t, err)
+	defer readOnly.Close()
+
+	oldStdout := os.Stdout
+	os.Stdout = readOnly
+	t.Cleanup(func() { os.Stdout = oldStdout })
+
+	for _, list := range []string{"", "countries"} {
+		err := GetIPRanges(context.Background(), Config{Source: source, IPType: "both", List: list, Verbosity: "none"})
+		assert.ErrorContains(t, err, "write output: ")
+	}
+}
+
 func TestGetIPRanges_List_Countries(t *testing.T) {
 	cfg := Config{
 		Source:    filepath.Join("..", "testdata", "icloud.csv"),
@@ -198,7 +215,7 @@ func TestPrintIPRanges(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := captureStdout(t, func() {
-				printIPRanges(tt.ipRanges, tt.verbosity)
+				require.NoError(t, printIPRanges(tt.ipRanges, tt.verbosity))
 			})
 			assert.Equal(t, tt.expected, out)
 		})

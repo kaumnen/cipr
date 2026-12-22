@@ -1,6 +1,7 @@
 package fastly
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -31,8 +32,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 		utils.DropCache(config.Source)
 		return err
 	}
-	printIPRanges(filterIPType(ipRanges, config.IPType), config.Verbosity)
-	return nil
+	return printIPRanges(filterIPType(ipRanges, config.IPType), config.Verbosity)
 }
 
 func parseIPRanges(rawData string) ([]string, error) {
@@ -82,12 +82,13 @@ func filterIPType(ipRanges []string, ipType string) []string {
 	return result
 }
 
-func printIPRanges(ipRanges []string, verbosity string) {
+func printIPRanges(ipRanges []string, verbosity string) error {
 	if len(ipRanges) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	seen := make(map[string]struct{}, len(ipRanges))
 	for _, ip := range ipRanges {
 		if _, dup := seen[ip]; dup {
@@ -95,9 +96,10 @@ func printIPRanges(ipRanges []string, verbosity string) {
 		}
 		seen[ip] = struct{}{}
 		if verbosity == "full" {
-			fmt.Printf("Fastly IP: %s\n", ip)
+			_, _ = fmt.Fprintf(w, "Fastly IP: %s\n", ip)
 		} else {
-			fmt.Println(ip)
+			_, _ = fmt.Fprintln(w, ip)
 		}
 	}
+	return utils.FlushOutput(w)
 }

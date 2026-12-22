@@ -125,7 +125,7 @@ func TestPrintIPRanges(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			printIPRanges(tc.ipRanges, tc.verbosity)
+			require.NoError(t, printIPRanges(tc.ipRanges, tc.verbosity))
 
 			w.Close()
 			os.Stdout = oldStdout
