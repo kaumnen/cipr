@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -96,4 +97,32 @@ func TestDropCache(t *testing.T) {
 	DropCache("ranges.json")
 	_, hit, _ = readCache("ranges.json", time.Hour)
 	assert.True(t, hit, "unconfigured source must not touch the cache")
+}
+
+func TestDropCache_ActiveEndpoint(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Cleanup(viper.Reset)
+
+	assert.NoError(t, writeCache("aws", []byte("default")))
+	viper.Set("aws_endpoint", "https://mirror.example/ranges.json")
+	assert.NoError(t, writeCache("aws", []byte("mirror")))
+
+	DropCache("aws")
+	_, hit, _ := readCache("aws", time.Hour)
+	assert.False(t, hit, "active endpoint cache should be removed")
+
+	viper.Set("aws_endpoint", "")
+	data, hit, _ := readCache("aws", time.Hour)
+	assert.True(t, hit, "other endpoint cache should be kept")
+	assert.Equal(t, "default", string(data))
+}
+
+func TestCachePath_HidesCustomEndpoint(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Cleanup(viper.Reset)
+	viper.Set("aws_endpoint", "https://user:secret@mirror.example/ranges.json?token=abc")
+
+	path, err := cachePath("aws")
+	assert.NoError(t, err)
+	assert.Regexp(t, `^aws-[0-9a-f]{16}\.cache$`, filepath.Base(path))
 }

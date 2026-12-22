@@ -183,6 +183,52 @@ func TestGetRawData_CacheHitWithinTTL(t *testing.T) {
 	assert.Equal(t, 1, hits, "second call should hit cache, not server")
 }
 
+func TestGetRawData_EndpointSwitchRefetches(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Cleanup(viper.Reset)
+
+	hits := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits[r.URL.Path]++
+		_, _ = w.Write([]byte(r.URL.Path))
+	}))
+	defer srv.Close()
+
+	for _, path := range []string{"/old", "/new", "/old", "/new"} {
+		viper.Set("aws_endpoint", srv.URL+path)
+		got, err := GetRawData(context.Background(), "aws")
+		require.NoError(t, err)
+		assert.Equal(t, path, got)
+	}
+	assert.Equal(t, map[string]int{"/old": 1, "/new": 1}, hits, "each endpoint should be fetched once")
+}
+
+func TestGetRawData_EmptyEndpointSharesDefaultCache(t *testing.T) {
+	cacheHome := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cacheHome)
+	t.Cleanup(viper.Reset)
+
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		_, _ = w.Write([]byte("payload"))
+	}))
+	defer srv.Close()
+
+	original := DefaultEndpoints["aws"]
+	DefaultEndpoints["aws"] = srv.URL
+	t.Cleanup(func() { DefaultEndpoints["aws"] = original })
+
+	for _, endpoint := range []string{"", srv.URL} {
+		viper.Set("aws_endpoint", endpoint)
+		got, err := GetRawData(context.Background(), "aws")
+		require.NoError(t, err)
+		assert.Equal(t, "payload", got)
+		assert.FileExists(t, filepath.Join(cacheHome, "cipr", "aws.cache"))
+	}
+	assert.Equal(t, 1, hits, "empty and default endpoints should share one cache entry")
+}
+
 func TestGetRawData_NoCacheBypass(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Cleanup(func() { viper.Reset() })
