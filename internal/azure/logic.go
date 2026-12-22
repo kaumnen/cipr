@@ -54,6 +54,8 @@ type properties struct {
 	AddressPrefixes []string `json:"addressPrefixes"`
 }
 
+// browserUA is the fallback for Microsoft's anti-bot stub. The page takes
+// about 10s with it but under 1s with Go's default User-Agent.
 const browserUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -128,8 +130,7 @@ func printListedValues(prefixes []Prefix, dim string) error {
 }
 
 // fetchRawData mirrors utils.GetRawData's source dispatch but adds a
-// browser-UA scrape step when the resolved endpoint is the Microsoft
-// details.aspx page (Microsoft serves an anti-bot stub to non-browser UAs).
+// scrape step when the resolved endpoint is the Microsoft details.aspx page.
 // Hosted runs go through utils.GetCached so the resolved JSON gets cached
 // under the "azure" key — without that wrapper the scrape+download URL
 // path would refetch on every invocation (raw URLs aren't cached).
@@ -171,45 +172,58 @@ func fetchRawData(ctx context.Context, source string) (string, error) {
 }
 
 func scrapeJSONURL(ctx context.Context, pageURL string) (string, error) {
+	fmt.Fprintln(os.Stderr, "Resolving Azure ServiceTags JSON URL from:", utils.SanitizeURL(pageURL))
+
+	jsonURL, retry, err := scrapePage(ctx, pageURL, "")
+	if retry {
+		utils.Debugf("azure: no usable link from %s, retrying with browser User-Agent", utils.SanitizeURL(pageURL))
+		jsonURL, _, err = scrapePage(ctx, pageURL, browserUA)
+	}
+	return jsonURL, err
+}
+
+// scrapePage sends Go's default User-Agent when userAgent is empty. retry is
+// true when the server answered but gave no usable link.
+func scrapePage(ctx context.Context, pageURL, userAgent string) (jsonURL string, retry bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
 	if err != nil {
-		return "", fmt.Errorf("build request for %s: %w", pageURL, err)
+		return "", false, fmt.Errorf("build request for %s: %w", pageURL, err)
 	}
-	req.Header.Set("User-Agent", browserUA)
-
-	fmt.Fprintln(os.Stderr, "Resolving Azure ServiceTags JSON URL from:", utils.SanitizeURL(pageURL))
+	if userAgent != "" {
+		req.Header.Set("User-Agent", userAgent)
+	}
 
 	client, err := utils.NewHTTPClient()
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	started := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
 		utils.Debugf("http: GET %s failed after %s", utils.SanitizeURL(pageURL), time.Since(started).Round(time.Millisecond))
-		return "", fmt.Errorf("fetch %s: %w", pageURL, err)
+		return "", false, fmt.Errorf("fetch %s: %w", pageURL, err)
 	}
 	defer resp.Body.Close()
 	utils.Debugf("http: GET %s returned %d after %s", utils.SanitizeURL(pageURL), resp.StatusCode, time.Since(started).Round(time.Millisecond))
 
 	if resp.StatusCode >= 400 {
-		return "", fmt.Errorf("unexpected status %d from %s", resp.StatusCode, pageURL)
+		return "", true, fmt.Errorf("unexpected status %d from %s", resp.StatusCode, pageURL)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAzurePageBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("read body from %s: %w", pageURL, err)
+		return "", false, fmt.Errorf("read body from %s: %w", pageURL, err)
 	}
 	if len(body) > maxAzurePageBytes {
-		return "", fmt.Errorf("page from %s exceeds %d byte limit", pageURL, maxAzurePageBytes)
+		return "", false, fmt.Errorf("page from %s exceeds %d byte limit", pageURL, maxAzurePageBytes)
 	}
 	utils.Debugf("http: read %d bytes from %s", len(body), utils.SanitizeURL(pageURL))
 
 	match := jsonURLRegex.FindString(string(body))
 	if match == "" {
-		return "", scrapeMissError(pageURL, body)
+		return "", true, scrapeMissError(pageURL, body)
 	}
-	return match, nil
+	return match, false, nil
 }
 
 func separateFilters(filterFlagValues string) []string {
