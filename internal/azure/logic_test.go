@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -419,4 +421,71 @@ func TestScrapeJSONURLUsesConfiguredProxy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
 	assert.Equal(t, 1, hits)
+}
+
+func TestScrapeJSONURLFallback(t *testing.T) {
+	const want = "https://download.microsoft.com/test/ServiceTags_Public_20260101.json"
+	const link = `<a href="` + want + `">download</a>`
+	stub := strings.Repeat("x", 1024)
+	fullPage := strings.Repeat("x", antiBotStubThreshold)
+
+	type reply struct {
+		status int
+		body   string
+	}
+	cases := []struct {
+		name     string
+		replies  []reply
+		wantErrs []string
+	}{
+		{"first attempt succeeds", []reply{{200, link}}, nil},
+		{"stub falls back", []reply{{200, stub}, {200, link}}, nil},
+		{"error status falls back", []reply{{403, "denied"}, {200, link}}, nil},
+		{"stub twice", []reply{{200, stub}, {200, stub}}, []string{"anti-bot stub", "Workarounds:"}},
+		{"error status then layout change", []reply{{403, "denied"}, {200, fullPage}}, []string{"page layout may have changed", "Workarounds:"}},
+		{"stub then error status", []reply{{200, stub}, {503, "down"}}, []string{"unexpected status 503"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var agents []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				agents = append(agents, r.UserAgent())
+				if len(agents) > len(tc.replies) {
+					return
+				}
+				next := tc.replies[len(agents)-1]
+				w.WriteHeader(next.status)
+				_, _ = w.Write([]byte(next.body))
+			}))
+			defer srv.Close()
+
+			got, err := scrapeJSONURL(context.Background(), srv.URL)
+			if tc.wantErrs == nil {
+				require.NoError(t, err)
+				assert.Equal(t, want, got)
+			}
+			for _, sub := range tc.wantErrs {
+				assert.ErrorContains(t, err, sub)
+			}
+
+			require.Len(t, agents, len(tc.replies))
+			assert.Contains(t, agents[0], "Go-http-client")
+			if len(agents) > 1 {
+				assert.Equal(t, browserUA, agents[1])
+			}
+		})
+	}
+}
+
+func TestScrapeJSONURLTransportFailureDoesNotRetry(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		hits.Add(1)
+		panic(http.ErrAbortHandler)
+	}))
+	defer srv.Close()
+
+	_, err := scrapeJSONURL(context.Background(), srv.URL)
+	assert.ErrorContains(t, err, "fetch "+srv.URL)
+	assert.EqualValues(t, 1, hits.Load())
 }
