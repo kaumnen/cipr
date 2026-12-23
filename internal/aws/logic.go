@@ -1,6 +1,7 @@
 package aws
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -81,8 +82,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	if config.List != "" {
 		return printListedValues(readyIPs, config.List)
 	}
-	printIPRanges(readyIPs, config.Verbosity)
-	return nil
+	return printIPRanges(readyIPs, config.Verbosity)
 }
 
 func printListedValues(prefixes []IPPrefix, dim string) error {
@@ -107,10 +107,11 @@ func printListedValues(prefixes []IPPrefix, dim string) error {
 		fmt.Fprintln(os.Stderr, "No values to display.")
 		return nil
 	}
+	w := bufio.NewWriter(os.Stdout)
 	for _, v := range values {
-		fmt.Println(v)
+		_, _ = fmt.Fprintln(w, v)
 	}
-	return nil
+	return utils.FlushOutput(w)
 }
 
 func separateFilters(filterFlagValues string) []string {
@@ -200,23 +201,24 @@ func matchesFilter(prefix IPPrefix, filters Filters) bool {
 		(len(filters.NetworkBorderGroup) == 0 || utils.ContainsIgnoreCase(filters.NetworkBorderGroup, prefix.GetNetworkBorderGroup()))
 }
 
-func printIPRanges(ipRanges []IPPrefix, verbosity string) {
+func printIPRanges(ipRanges []IPPrefix, verbosity string) error {
 	if len(ipRanges) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	var printFunc func(IPPrefix)
 
 	switch verbosity {
 	case "mini":
 		printFunc = func(ip IPPrefix) {
-			fmt.Printf("%s,%s,%s,%s\n",
+			_, _ = fmt.Fprintf(w, "%s,%s,%s,%s\n",
 				ip.GetIPAddress(), ip.GetRegion(), ip.GetService(), ip.GetNetworkBorderGroup())
 		}
 	case "full":
 		printFunc = func(ip IPPrefix) {
-			fmt.Printf("IP Prefix: %s, Region: %s, Service: %s, Network Border Group: %s\n",
+			_, _ = fmt.Fprintf(w, "IP Prefix: %s, Region: %s, Service: %s, Network Border Group: %s\n",
 				ip.GetIPAddress(), ip.GetRegion(), ip.GetService(), ip.GetNetworkBorderGroup())
 		}
 	default:
@@ -227,11 +229,12 @@ func printIPRanges(ipRanges []IPPrefix, verbosity string) {
 				return
 			}
 			seen[ip.GetIPAddress()] = struct{}{}
-			fmt.Println(ip.GetIPAddress())
+			_, _ = fmt.Fprintln(w, ip.GetIPAddress())
 		}
 	}
 
 	for _, ip := range ipRanges {
 		printFunc(ip)
 	}
+	return utils.FlushOutput(w)
 }

@@ -296,7 +296,7 @@ func TestPrintIPRanges(t *testing.T) {
 			oldStdout := os.Stdout
 			os.Stdout = w
 
-			printIPRanges(tt.ipRanges, tt.verbosity)
+			require.NoError(t, printIPRanges(tt.ipRanges, tt.verbosity))
 
 			w.Close()
 			os.Stdout = oldStdout

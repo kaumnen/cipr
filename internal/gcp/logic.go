@@ -1,6 +1,7 @@
 package gcp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -65,8 +66,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	if config.List != "" {
 		return printListedValues(prefixes, config.List)
 	}
-	printIPRanges(prefixes, config.Verbosity)
-	return nil
+	return printIPRanges(prefixes, config.Verbosity)
 }
 
 func separateFilters(filterFlagValues string) []string {
@@ -176,26 +176,29 @@ func printListedValues(prefixes []Prefix, dimension string) error {
 		fmt.Fprintln(os.Stderr, "No values to display.")
 		return nil
 	}
+	w := bufio.NewWriter(os.Stdout)
 	for _, value := range values {
-		fmt.Println(value)
+		_, _ = fmt.Fprintln(w, value)
 	}
-	return nil
+	return utils.FlushOutput(w)
 }
 
-func printIPRanges(prefixes []Prefix, verbosity string) {
+func printIPRanges(prefixes []Prefix, verbosity string) error {
 	if len(prefixes) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	for _, prefix := range prefixes {
 		switch verbosity {
 		case "mini":
-			fmt.Printf("%s,%s,%s\n", prefix.Address, prefix.Scope, prefix.Service)
+			_, _ = fmt.Fprintf(w, "%s,%s,%s\n", prefix.Address, prefix.Scope, prefix.Service)
 		case "full":
-			fmt.Printf("IP Prefix: %s, Scope: %s, Service: %s\n", prefix.Address, prefix.Scope, prefix.Service)
+			_, _ = fmt.Fprintf(w, "IP Prefix: %s, Scope: %s, Service: %s\n", prefix.Address, prefix.Scope, prefix.Service)
 		default:
-			fmt.Println(prefix.Address)
+			_, _ = fmt.Fprintln(w, prefix.Address)
 		}
 	}
+	return utils.FlushOutput(w)
 }

@@ -49,8 +49,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	if config.List != "" {
 		return printListedValues(filtered, config.List)
 	}
-	printIPRanges(filtered, config.Verbosity)
-	return nil
+	return printIPRanges(filtered, config.Verbosity)
 }
 
 func printListedValues(ranges []IPRange, dim string) error {
@@ -77,10 +76,11 @@ func printListedValues(ranges []IPRange, dim string) error {
 		fmt.Fprintln(os.Stderr, "No values to display.")
 		return nil
 	}
+	w := bufio.NewWriter(os.Stdout)
 	for _, v := range values {
-		fmt.Println(v)
+		_, _ = fmt.Fprintln(w, v)
 	}
-	return nil
+	return utils.FlushOutput(w)
 }
 
 func parseRecords(rawData string) ([]IPRange, error) {
@@ -154,14 +154,13 @@ func filtrateIPRanges(ipRanges []IPRange, config Config) []IPRange {
 	return readyIPs
 }
 
-func printIPRanges(ipRanges []IPRange, verbosity string) {
+func printIPRanges(ipRanges []IPRange, verbosity string) error {
 	if len(ipRanges) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
 	w := bufio.NewWriter(os.Stdout)
-	defer func() { _ = w.Flush() }()
 	var printFunc func(IPRange)
 
 	switch verbosity {
@@ -188,4 +187,5 @@ func printIPRanges(ipRanges []IPRange, verbosity string) {
 	for _, ip := range ipRanges {
 		printFunc(ip)
 	}
+	return utils.FlushOutput(w)
 }

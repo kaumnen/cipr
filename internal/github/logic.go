@@ -1,6 +1,7 @@
 package github
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -40,8 +41,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	if config.List != "" {
 		return printListedValues(filtered, config.List)
 	}
-	printIPRanges(filtered, config.Verbosity)
-	return nil
+	return printIPRanges(filtered, config.Verbosity)
 }
 
 func parseMeta(rawData string) ([]IPRange, error) {
@@ -111,27 +111,29 @@ func printListedValues(ranges []IPRange, dim string) error {
 		fmt.Fprintln(os.Stderr, "No values to display.")
 		return nil
 	}
+	w := bufio.NewWriter(os.Stdout)
 	for _, v := range values {
-		fmt.Println(v)
+		_, _ = fmt.Fprintln(w, v)
 	}
-	return nil
+	return utils.FlushOutput(w)
 }
 
-func printIPRanges(ranges []IPRange, verbosity string) {
+func printIPRanges(ranges []IPRange, verbosity string) error {
 	if len(ranges) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	var printFunc func(IPRange)
 	switch verbosity {
 	case "mini":
 		printFunc = func(r IPRange) {
-			fmt.Printf("%s,%s\n", r.CIDR, r.Service)
+			_, _ = fmt.Fprintf(w, "%s,%s\n", r.CIDR, r.Service)
 		}
 	case "full":
 		printFunc = func(r IPRange) {
-			fmt.Printf("IP Prefix: %s, Service: %s\n", r.CIDR, r.Service)
+			_, _ = fmt.Fprintf(w, "IP Prefix: %s, Service: %s\n", r.CIDR, r.Service)
 		}
 	default:
 		// CIDRs repeat across services.
@@ -141,11 +143,12 @@ func printIPRanges(ranges []IPRange, verbosity string) {
 				return
 			}
 			seen[r.CIDR] = struct{}{}
-			fmt.Println(r.CIDR)
+			_, _ = fmt.Fprintln(w, r.CIDR)
 		}
 	}
 
 	for _, r := range ranges {
 		printFunc(r)
 	}
+	return utils.FlushOutput(w)
 }

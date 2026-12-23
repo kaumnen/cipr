@@ -1,6 +1,7 @@
 package cloudflare
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"os"
@@ -25,8 +26,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 		utils.DropCache(config.Source)
 		return err
 	}
-	printIPRanges(filterIPType(ipRanges, config.IPType), config.Verbosity)
-	return nil
+	return printIPRanges(filterIPType(ipRanges, config.IPType), config.Verbosity)
 }
 
 func filterIPType(ipRanges []string, ipType string) []string {
@@ -66,17 +66,19 @@ func parseIPRanges(rawData string) ([]string, error) {
 	return ipRanges, nil
 }
 
-func printIPRanges(ipRanges []string, verbosity string) {
+func printIPRanges(ipRanges []string, verbosity string) error {
 	if len(ipRanges) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	for _, ip := range ipRanges {
 		if verbosity == "full" {
-			fmt.Printf("Cloudflare IP: %s\n", ip)
+			_, _ = fmt.Fprintf(w, "Cloudflare IP: %s\n", ip)
 		} else {
-			fmt.Println(ip)
+			_, _ = fmt.Fprintln(w, ip)
 		}
 	}
+	return utils.FlushOutput(w)
 }

@@ -1,10 +1,15 @@
 package utils
 
 import (
+	"bufio"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestResolveSource(t *testing.T) {
@@ -74,4 +79,32 @@ func TestIsCIDR(t *testing.T) {
 	assert.True(t, IsCIDR("2606:4700::/32"))
 	assert.False(t, IsCIDR("1.2.3.4"))
 	assert.False(t, IsCIDR("not-an-ip"))
+}
+
+func TestFlushOutput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "out.txt")
+	file, err := os.Create(path)
+	require.NoError(t, err)
+
+	w := bufio.NewWriter(file)
+	_, _ = w.WriteString("1.1.1.0/24\n")
+	require.NoError(t, FlushOutput(w))
+	require.NoError(t, file.Close())
+
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "1.1.1.0/24\n", string(got))
+
+	for name, output := range map[string]string{
+		"error on flush":         "1.1.1.0/24\n",
+		"error before the flush": strings.Repeat("1.1.1.0/24\n", 1000),
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := bufio.NewWriter(file)
+			_, _ = w.WriteString(output)
+			err := FlushOutput(w)
+			assert.ErrorIs(t, err, os.ErrClosed)
+			assert.ErrorContains(t, err, "write output: ")
+		})
+	}
 }

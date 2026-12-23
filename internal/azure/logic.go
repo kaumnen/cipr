@@ -1,6 +1,7 @@
 package azure
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -97,8 +98,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	if config.List != "" {
 		return printListedValues(prefixes, config.List)
 	}
-	printIPRanges(prefixes, config.Verbosity)
-	return nil
+	return printIPRanges(prefixes, config.Verbosity)
 }
 
 func printListedValues(prefixes []Prefix, dim string) error {
@@ -121,10 +121,11 @@ func printListedValues(prefixes []Prefix, dim string) error {
 		fmt.Fprintln(os.Stderr, "No values to display.")
 		return nil
 	}
+	w := bufio.NewWriter(os.Stdout)
 	for _, v := range values {
-		fmt.Println(v)
+		_, _ = fmt.Fprintln(w, v)
 	}
-	return nil
+	return utils.FlushOutput(w)
 }
 
 // fetchRawData mirrors utils.GetRawData's source dispatch but adds a
@@ -301,21 +302,22 @@ func ipVersionMatches(addr, ipType string) bool {
 	return true
 }
 
-func printIPRanges(prefixes []Prefix, verbosity string) {
+func printIPRanges(prefixes []Prefix, verbosity string) error {
 	if len(prefixes) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	var printFunc func(Prefix)
 	switch verbosity {
 	case "mini":
 		printFunc = func(p Prefix) {
-			fmt.Printf("%s,%s,%s\n", p.Address, p.Region, p.Service)
+			_, _ = fmt.Fprintf(w, "%s,%s,%s\n", p.Address, p.Region, p.Service)
 		}
 	case "full":
 		printFunc = func(p Prefix) {
-			fmt.Printf("IP Prefix: %s, Region: %s, Service: %s\n", p.Address, p.Region, p.Service)
+			_, _ = fmt.Fprintf(w, "IP Prefix: %s, Region: %s, Service: %s\n", p.Address, p.Region, p.Service)
 		}
 	default:
 		// Prefixes repeat across service tags.
@@ -325,11 +327,12 @@ func printIPRanges(prefixes []Prefix, verbosity string) {
 				return
 			}
 			seen[p.Address] = struct{}{}
-			fmt.Println(p.Address)
+			_, _ = fmt.Fprintln(w, p.Address)
 		}
 	}
 
 	for _, p := range prefixes {
 		printFunc(p)
 	}
+	return utils.FlushOutput(w)
 }

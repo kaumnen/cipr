@@ -1,6 +1,7 @@
 package atlassian
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -56,8 +57,7 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	if config.List != "" {
 		return printListedValues(items, config.List)
 	}
-	printIPRanges(items, config.Verbosity)
-	return nil
+	return printIPRanges(items, config.Verbosity)
 }
 
 func filtrateIPRanges(rawData, ipType string, filters Filters) ([]Item, error) {
@@ -137,27 +137,29 @@ func printListedValues(items []Item, dimension string) error {
 		fmt.Fprintln(os.Stderr, "No values to display.")
 		return nil
 	}
+	w := bufio.NewWriter(os.Stdout)
 	for _, value := range values {
-		fmt.Println(value)
+		_, _ = fmt.Fprintln(w, value)
 	}
-	return nil
+	return utils.FlushOutput(w)
 }
 
-func printIPRanges(items []Item, verbosity string) {
+func printIPRanges(items []Item, verbosity string) error {
 	if len(items) == 0 {
 		fmt.Fprintln(os.Stderr, "No IP ranges to display.")
-		return
+		return nil
 	}
 
+	w := bufio.NewWriter(os.Stdout)
 	var printFunc func(Item)
 	switch verbosity {
 	case "mini":
 		printFunc = func(item Item) {
-			fmt.Printf("%s,%s,%s,%s,%s\n", item.CIDR, join(item.Region), join(item.Product), join(item.Direction), item.Perimeter)
+			_, _ = fmt.Fprintf(w, "%s,%s,%s,%s,%s\n", item.CIDR, join(item.Region), join(item.Product), join(item.Direction), item.Perimeter)
 		}
 	case "full":
 		printFunc = func(item Item) {
-			fmt.Printf("IP Prefix: %s, Region: %s, Product: %s, Direction: %s, Perimeter: %s\n",
+			_, _ = fmt.Fprintf(w, "IP Prefix: %s, Region: %s, Product: %s, Direction: %s, Perimeter: %s\n",
 				item.CIDR, join(item.Region), join(item.Product), join(item.Direction), item.Perimeter)
 		}
 	default:
@@ -167,13 +169,14 @@ func printIPRanges(items []Item, verbosity string) {
 				return
 			}
 			seen[item.CIDR] = struct{}{}
-			fmt.Println(item.CIDR)
+			_, _ = fmt.Fprintln(w, item.CIDR)
 		}
 	}
 
 	for _, item := range items {
 		printFunc(item)
 	}
+	return utils.FlushOutput(w)
 }
 
 func join(values []string) string {

@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"bufio"
+	"fmt"
 	"net/netip"
 	"sort"
 	"strings"
@@ -101,4 +103,12 @@ func DedupeSorted(in []string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// FlushOutput flushes w and returns the first error from any write to it.
+func FlushOutput(w *bufio.Writer) error {
+	if err := w.Flush(); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
+	return nil
 }

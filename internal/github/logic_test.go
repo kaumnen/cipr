@@ -240,7 +240,7 @@ func TestPrintIPRanges(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			out := captureStdout(t, func() {
-				printIPRanges(tc.ranges, tc.verbosity)
+				require.NoError(t, printIPRanges(tc.ranges, tc.verbosity))
 			})
 			assert.Equal(t, tc.expectedOutput, out)
 		})
