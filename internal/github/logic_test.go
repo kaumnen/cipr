@@ -319,8 +319,9 @@ func TestGetIPRanges_ParseFailureDropsCache(t *testing.T) {
 
 	err := GetIPRanges(context.Background(), Config{Source: "github", Verbosity: "none"})
 	require.ErrorContains(t, err, "parse github meta json")
-	_, statErr := os.Stat(filepath.Join(cacheHome, "cipr", "github.cache"))
-	assert.True(t, os.IsNotExist(statErr), "unparseable response must not stay cached")
+	entries, err := os.ReadDir(filepath.Join(cacheHome, "cipr"))
+	require.NoError(t, err)
+	assert.Empty(t, entries, "unparseable response must not stay cached")
 
 	body = `{"web":["192.30.252.0/22"]}`
 	out := captureStdout(t, func() {

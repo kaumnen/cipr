@@ -2,6 +2,7 @@ package utils
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -91,7 +92,13 @@ func cachePath(key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, key+".cache"), nil
+	name := key
+	if endpoint := viper.GetString(key + "_endpoint"); endpoint != "" && endpoint != DefaultEndpoints[key] {
+		// Hashed because the URL may contain credentials.
+		sum := sha256.Sum256([]byte(endpoint))
+		name = fmt.Sprintf("%s-%x", key, sum[:8])
+	}
+	return filepath.Join(dir, name+".cache"), nil
 }
 
 // readCache returns (data, true, nil) on a fresh hit, (nil, false, nil) on
