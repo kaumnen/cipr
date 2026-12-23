@@ -48,6 +48,7 @@ var icloudCmd = &cobra.Command{
 			IPType:    ipType,
 			Filters:   filters,
 			Verbosity: verbosity,
+			Merge:     viper.GetBool("merge"),
 		})
 	},
 }

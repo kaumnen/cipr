@@ -73,6 +73,34 @@ run_and_expect icloud "172.224.224.0/27" icloud \
     --source "$ROOT_DIR/internal/testdata/icloud.csv" --ipv4 \
     --filter-country GB --filter-city London
 
+while read -r provider fixture count; do
+    run_and_expect "merge-$provider" "/" "$provider" --merge \
+        --source "$ROOT_DIR/internal/testdata/$fixture"
+    test "$(wc -l < "$WORK_DIR/merge-$provider.out")" -eq "$count"
+done <<EOF_MERGE
+atlassian atlassian_sample.json 6
+aws aws.json 2838
+do do.csv 218
+github github_meta_sample.json 14
+googlebot googlebot_sample.json 5
+icloud icloud.csv 13316
+EOF_MERGE
+# These fixtures have nothing to merge, so check the merge ran.
+while read -r provider fixture; do
+    "$BIN" "$provider" --merge --debug --source "$ROOT_DIR/internal/testdata/$fixture" \
+        >/dev/null 2>"$WORK_DIR/merge-$provider.err"
+    grep -Fq '[debug] merge: ' "$WORK_DIR/merge-$provider.err"
+done <<EOF_MERGE
+azure azure_servicetags_sample.json
+cloudflare cloudflare_ipv4.txt
+fastly fastly_sample.json
+gcp gcp_cloud_sample.json
+EOF_MERGE
+if "$BIN" aws --merge -v --source "$ROOT_DIR/internal/testdata/aws.json" >/dev/null 2>&1; then
+    echo "Smoke test 'merge-verbose' should have failed" >&2
+    exit 1
+fi
+
 CONFIGURE_HOME="$WORK_DIR/configure-home"
 mkdir -p "$CONFIGURE_HOME"
 HOME="$CONFIGURE_HOME" "$BIN" configure aws \

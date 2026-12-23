@@ -64,6 +64,7 @@ func init() {
 	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "Enable verbose output (equivalent to --verbose-mode=full)")
 	rootCmd.PersistentFlags().String("verbose-mode", "none", "Verbosity level: none, mini, full. Overrides --verbose")
 	rootCmd.PersistentFlags().String("source", "config", "Data source: config, an HTTP(S) URL, or a local file path")
+	rootCmd.PersistentFlags().Bool("merge", false, "Merge overlapping and adjacent ranges into the fewest CIDRs. Cannot be combined with verbose output; ignored with --list")
 	rootCmd.PersistentFlags().Bool("no-cache", false, "Bypass cache (skip read and write)")
 	rootCmd.PersistentFlags().String("proxy", "", "HTTP(S) proxy URL (defaults to standard proxy environment variables)")
 	rootCmd.PersistentFlags().Bool("debug", false, "Enable diagnostic logging on stderr")
@@ -71,6 +72,7 @@ func init() {
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
 	viper.BindPFlag("verbose_mode", rootCmd.PersistentFlags().Lookup("verbose-mode"))
 	viper.BindPFlag("source", rootCmd.PersistentFlags().Lookup("source"))
+	viper.BindPFlag("merge", rootCmd.PersistentFlags().Lookup("merge"))
 	viper.BindPFlag("no_cache", rootCmd.PersistentFlags().Lookup("no-cache"))
 	viper.BindPFlag("proxy", rootCmd.PersistentFlags().Lookup("proxy"))
 	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
@@ -162,6 +164,9 @@ func resolveVerbosity(cmd *cobra.Command) (string, error) {
 
 	if !isValidVerbosity(verbosity) {
 		return "", fmt.Errorf("invalid verbosity level %q (allowed: none, mini, full)", verbosity)
+	}
+	if verbosity != "none" && viper.GetBool("merge") {
+		return "", fmt.Errorf("--merge cannot be used with %s verbosity (add --verbose-mode none if it is set in the config or environment)", verbosity)
 	}
 	return verbosity, nil
 }

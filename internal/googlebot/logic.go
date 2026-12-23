@@ -24,6 +24,7 @@ type Config struct {
 	Source    string
 	IPType    string
 	Verbosity string
+	Merge     bool
 }
 
 func GetIPRanges(ctx context.Context, config Config) error {
@@ -36,7 +37,11 @@ func GetIPRanges(ctx context.Context, config Config) error {
 		utils.DropCache(config.Source)
 		return err
 	}
-	return printIPRanges(filterIPType(ipRanges, config.IPType), config.Verbosity)
+	filtered := filterIPType(ipRanges, config.IPType)
+	if config.Merge {
+		return utils.PrintMerged(filtered, func(ip string) string { return ip })
+	}
+	return printIPRanges(filtered, config.Verbosity)
 }
 
 func parseIPRanges(rawData string) ([]string, error) {

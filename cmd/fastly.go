@@ -22,6 +22,7 @@ var fastlyCmd = &cobra.Command{
 			Source:    utils.ResolveSource("fastly"),
 			IPType:    resolveIPType(viper.GetBool("fastly_ipv4"), viper.GetBool("fastly_ipv6")),
 			Verbosity: verbosity,
+			Merge:     viper.GetBool("merge"),
 		})
 	},
 }
