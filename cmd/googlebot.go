@@ -28,6 +28,7 @@ Google publishes other crawler lists in the same format. Pass one with --source:
 			Source:    utils.ResolveSource("googlebot"),
 			IPType:    resolveIPType(viper.GetBool("googlebot_ipv4"), viper.GetBool("googlebot_ipv6")),
 			Verbosity: verbosity,
+			Merge:     viper.GetBool("merge"),
 		})
 	},
 }

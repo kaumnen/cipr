@@ -25,6 +25,7 @@ var cloudflareCmd = &cobra.Command{
 				Source:    utils.ResolveSource("cloudflare"),
 				IPType:    resolveIPType(ipv4, ipv6),
 				Verbosity: verbosity,
+				Merge:     viper.GetBool("merge"),
 			})
 		}
 		both := !ipv4 && !ipv6
@@ -42,6 +43,7 @@ var cloudflareCmd = &cobra.Command{
 				Source:    source,
 				IPType:    version,
 				Verbosity: verbosity,
+				Merge:     viper.GetBool("merge"),
 			}); err != nil {
 				return err
 			}

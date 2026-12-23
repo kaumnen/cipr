@@ -50,7 +50,7 @@ var gcpCmd = &cobra.Command{
 		}
 
 		return gcp.GetIPRanges(cmd.Context(), gcp.Config{
-			Source: source, IPType: ipType, Filter: filter, Filters: filters, Verbosity: verbosity,
+			Source: source, IPType: ipType, Filter: filter, Filters: filters, Verbosity: verbosity, Merge: viper.GetBool("merge"),
 		})
 	},
 }

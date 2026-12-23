@@ -48,7 +48,7 @@ var doCmd = &cobra.Command{
 		}
 
 		return digitalocean.GetIPRanges(cmd.Context(), digitalocean.Config{
-			Source: source, IPType: ipType, Filters: filters, Verbosity: verbosity,
+			Source: source, IPType: ipType, Filters: filters, Verbosity: verbosity, Merge: viper.GetBool("merge"),
 		})
 	},
 }

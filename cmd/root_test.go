@@ -52,6 +52,26 @@ func TestResolveVerbosityRejectsInvalidValue(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestResolveVerbosityRejectsMergeWithVerboseOutput(t *testing.T) {
+	oldMode, oldMerge := viper.Get("verbose_mode"), viper.Get("merge")
+	t.Cleanup(func() {
+		viper.Set("verbose_mode", oldMode)
+		viper.Set("merge", oldMerge)
+	})
+	viper.Set("merge", true)
+
+	for _, mode := range []string{"mini", "full"} {
+		viper.Set("verbose_mode", mode)
+		_, err := resolveVerbosity(&cobra.Command{})
+		assert.ErrorContains(t, err, "--merge cannot be used with "+mode+" verbosity")
+	}
+
+	viper.Set("verbose_mode", "none")
+	got, err := resolveVerbosity(&cobra.Command{})
+	require.NoError(t, err)
+	assert.Equal(t, "none", got)
+}
+
 func TestEnsureConfigFileCreatesDefaultsForConfigure(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "cipr.toml")
 	require.NoError(t, ensureConfigFile(path, true))

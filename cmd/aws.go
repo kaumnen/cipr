@@ -55,7 +55,7 @@ var awsCmd = &cobra.Command{
 		}
 
 		return aws.GetIPRanges(cmd.Context(), aws.Config{
-			Source: source, IPType: ipType, Filter: filter, Filters: filters, Verbosity: verbosity,
+			Source: source, IPType: ipType, Filter: filter, Filters: filters, Verbosity: verbosity, Merge: viper.GetBool("merge"),
 		})
 	},
 }

@@ -55,6 +55,7 @@ var githubCmd = &cobra.Command{
 			IPType:         ipType,
 			FilterServices: filterServices,
 			Verbosity:      verbosity,
+			Merge:          viper.GetBool("merge"),
 		})
 	},
 }

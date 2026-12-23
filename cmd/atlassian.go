@@ -41,6 +41,7 @@ var atlassianCmd = &cobra.Command{
 			Filters:   filters,
 			List:      list,
 			Verbosity: verbosity,
+			Merge:     viper.GetBool("merge"),
 		})
 	},
 }

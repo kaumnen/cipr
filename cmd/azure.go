@@ -54,7 +54,7 @@ var azureCmd = &cobra.Command{
 		}
 
 		return azure.GetIPRanges(cmd.Context(), azure.Config{
-			Source: source, IPType: ipType, Filter: filter, Filters: filters, Verbosity: verbosity,
+			Source: source, IPType: ipType, Filter: filter, Filters: filters, Verbosity: verbosity, Merge: viper.GetBool("merge"),
 		})
 	},
 }

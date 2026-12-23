@@ -23,6 +23,7 @@ type Config struct {
 	FilterServices []string
 	List           string
 	Verbosity      string
+	Merge          bool
 }
 
 func GetIPRanges(ctx context.Context, config Config) error {
@@ -40,6 +41,9 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	filtered := filtrate(ranges, config.IPType, config.FilterServices)
 	if config.List != "" {
 		return printListedValues(filtered, config.List)
+	}
+	if config.Merge {
+		return utils.PrintMerged(filtered, func(r IPRange) string { return r.CIDR })
 	}
 	return printIPRanges(filtered, config.Verbosity)
 }

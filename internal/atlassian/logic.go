@@ -30,6 +30,7 @@ type Config struct {
 	Filters   Filters
 	List      string
 	Verbosity string
+	Merge     bool
 }
 
 type Filters struct {
@@ -56,6 +57,9 @@ func GetIPRanges(ctx context.Context, config Config) error {
 	}
 	if config.List != "" {
 		return printListedValues(items, config.List)
+	}
+	if config.Merge {
+		return utils.PrintMerged(items, func(item Item) string { return item.CIDR })
 	}
 	return printIPRanges(items, config.Verbosity)
 }
